@@ -61,35 +61,35 @@ ps: ## Show running containers
 # Database commands
 .PHONY: db-create
 db-create: ## Create database
-	createdb awri_processing || true
-	psql -d awri_processing -f database/init_schemas.sql
+	docker exec awri-postgres createdb -U postgres awri_processing 2>/dev/null || true
+	docker exec awri-postgres psql -U postgres -d awri_processing -f /docker-entrypoint-initdb.d/01-init.sql
 
 .PHONY: db-migrate
 db-migrate: ## Run database migrations
-	alembic upgrade head
+	docker exec awri-processor alembic upgrade head
 
 .PHONY: db-rollback
 db-rollback: ## Rollback last migration
-	alembic downgrade -1
+	docker exec awri-processor alembic downgrade -1
 
 .PHONY: db-reset
 db-reset: ## Reset database (WARNING: destroys all data)
 	@echo "WARNING: This will destroy all data. Press Ctrl+C to cancel, or Enter to continue."
 	@read confirm
-	dropdb awri_processing || true
-	createdb awri_processing
-	psql -d awri_processing -f database/init_schemas.sql
-	alembic upgrade head
+	docker exec awri-postgres dropdb -U postgres awri_processing 2>/dev/null || true
+	docker exec awri-postgres createdb -U postgres awri_processing
+	docker exec awri-postgres psql -U postgres -d awri_processing -f /docker-entrypoint-initdb.d/01-init.sql
+	docker exec awri-processor alembic upgrade head 2>/dev/null || true
 
 .PHONY: db-backup
 db-backup: ## Backup database
 	@mkdir -p backups
-	pg_dump awri_processing | gzip > backups/awri_processing_$$(date +%Y%m%d_%H%M%S).sql.gz
+	docker exec awri-postgres pg_dump -U postgres awri_processing | gzip > backups/awri_processing_$$(date +%Y%m%d_%H%M%S).sql.gz
 	@echo "Database backed up to backups/"
 
 .PHONY: db-shell
 db-shell: ## Open PostgreSQL shell
-	psql -d awri_processing
+	docker exec -it awri-postgres psql -U postgres -d awri_processing
 
 # Worker commands
 .PHONY: worker

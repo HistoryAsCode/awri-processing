@@ -40,15 +40,32 @@ Thumbs.db
 /tmp/
 /temp/
 *.tmp
+test_config.py
 
-# Large files
-*.pdf
-*.gif
-*.jpg
-*.jpeg
-*.png
+# Large files (but keep in repo for training)
+# *.pdf
+# *.gif
+# *.jpg
+# *.jpeg
+# *.png
 /images/
 /ocr_output/
+
+# Docker volumes
+postgres_data/
+redis_data/
+pgadmin_data/
+
+# Backups
+backups/
+
+# Keep data directories but not contents
+data/raw/*
+data/processed/*
+data/staging/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+!data/staging/.gitkeep
 
 # Secrets
 credentials.json

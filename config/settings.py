@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 from typing import Optional, List
 from pydantic_settings import BaseSettings
-from pydantic import Field, validator
+from pydantic import Field, field_validator
 
 
 class DatabaseSettings(BaseSettings):
@@ -59,7 +59,8 @@ class AzureOCRSettings(BaseSettings):
     timeout: int = Field(default=30, env="AZURE_OCR_TIMEOUT")
     max_retries: int = Field(default=3, env="AZURE_OCR_MAX_RETRIES")
     
-    @validator('endpoint')
+    @field_validator('endpoint')
+    @classmethod
     def validate_endpoint(cls, v):
         if v and not v.startswith('https://'):
             raise ValueError('Azure endpoint must start with https://')
@@ -86,13 +87,14 @@ class NARASettings(BaseSettings):
 class StorageSettings(BaseSettings):
     """File storage configuration."""
     
-    data_root: Path = Field(default="/app/data", env="DATA_ROOT")
-    raw_data_path: Path = Field(default="/app/data/raw", env="RAW_DATA_PATH")
-    processed_data_path: Path = Field(default="/app/data/processed", env="PROCESSED_DATA_PATH")
-    staging_data_path: Path = Field(default="/app/data/staging", env="STAGING_DATA_PATH")
+    data_root: Path = Field(default="./data", env="DATA_ROOT")
+    raw_data_path: Path = Field(default="./data/raw", env="RAW_DATA_PATH")
+    processed_data_path: Path = Field(default="./data/processed", env="PROCESSED_DATA_PATH")
+    staging_data_path: Path = Field(default="./data/staging", env="STAGING_DATA_PATH")
     max_upload_size: int = Field(default=104857600, env="MAX_UPLOAD_SIZE")  # 100MB
     
-    @validator('data_root', 'raw_data_path', 'processed_data_path', 'staging_data_path')
+    @field_validator('data_root', 'raw_data_path', 'processed_data_path', 'staging_data_path')
+    @classmethod
     def create_directories(cls, v):
         Path(v).mkdir(parents=True, exist_ok=True)
         return v
@@ -116,8 +118,11 @@ class SecuritySettings(BaseSettings):
     session_cookie_httponly: bool = Field(default=True, env="SESSION_COOKIE_HTTPONLY")
     session_cookie_samesite: str = Field(default="Lax", env="SESSION_COOKIE_SAMESITE")
     
-    @validator('cors_origins', pre=True)
+    @field_validator('cors_origins', mode='before')
+    @classmethod
     def parse_cors_origins(cls, v):
+        if v is None:
+            return ["http://localhost:3000", "http://localhost:5000"]
         if isinstance(v, str):
             return [origin.strip() for origin in v.split(',')]
         return v
@@ -130,7 +135,7 @@ class LoggingSettings(BaseSettings):
     """Logging configuration."""
     
     level: str = Field(default="INFO", env="LOG_LEVEL")
-    file: str = Field(default="/app/logs/awri.log", env="LOG_FILE")
+    file: str = Field(default="./logs/awri.log", env="LOG_FILE")
     max_bytes: int = Field(default=10485760, env="LOG_MAX_BYTES")  # 10MB
     backup_count: int = Field(default=10, env="LOG_BACKUP_COUNT")
     format: str = Field(
@@ -199,7 +204,8 @@ class Settings(BaseSettings):
     sentry_dsn: Optional[str] = Field(default=None, env="SENTRY_DSN")
     prometheus_port: int = Field(default=9090, env="PROMETHEUS_METRICS_PORT")
     
-    @validator('environment')
+    @field_validator('environment')
+    @classmethod
     def validate_environment(cls, v):
         allowed = ['development', 'staging', 'production', 'testing']
         if v not in allowed:
@@ -220,6 +226,7 @@ class Settings(BaseSettings):
         env_file = ".env"
         env_file_encoding = "utf-8"
         case_sensitive = False
+        extra = "ignore"  # Ignore extra fields from .env
 
 
 # Global settings instance

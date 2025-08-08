@@ -8,9 +8,10 @@ Models are organized by schema to maintain conflict separation.
 from datetime import datetime
 from typing import Optional
 from sqlalchemy import (
-    Boolean, Column, DateTime, Decimal, ForeignKey, Integer, 
+    Boolean, Column, DateTime, ForeignKey, Integer, 
     String, Text, Date, JSON, Index, UniqueConstraint
 )
+from sqlalchemy.types import DECIMAL as Decimal
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import relationship, backref
 from sqlalchemy.sql import func
