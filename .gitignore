@@ -1,0 +1,55 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv
+*.egg-info/
+.pytest_cache/
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Data files
+*.db
+*.sqlite
+*.sqlite3
+/data/raw/
+/data/processed/
+
+# Logs
+*.log
+logs/
+
+# Environment
+.env
+.env.local
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Temporary
+/tmp/
+/temp/
+*.tmp
+
+# Large files
+*.pdf
+*.gif
+*.jpg
+*.jpeg
+*.png
+/images/
+/ocr_output/
+
+# Secrets
+credentials.json
+config.local.json

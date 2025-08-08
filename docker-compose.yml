@@ -1,0 +1,129 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: awri-postgres
+    environment:
+      POSTGRES_DB: awri_processing
+      POSTGRES_USER: ${DB_USER:-awri_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-changeme}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/init_schemas.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    ports:
+      - "5432:5432"
+    networks:
+      - awri-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-awri_user}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis for caching and job queues
+  redis:
+    image: redis:7-alpine
+    container_name: awri-redis
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    networks:
+      - awri-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # pgAdmin for database management
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: awri-pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@awri.local}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-admin}
+      PGADMIN_CONFIG_SERVER_MODE: 'False'
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    ports:
+      - "5050:80"
+    networks:
+      - awri-network
+    depends_on:
+      - postgres
+
+  # Processing worker (Python)
+  processor:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: awri-processor
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: awri_processing
+      DB_USER: ${DB_USER:-awri_user}
+      DB_PASSWORD: ${DB_PASSWORD:-changeme}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      AZURE_OCR_ENDPOINT: ${AZURE_OCR_ENDPOINT}
+      AZURE_OCR_KEY: ${AZURE_OCR_KEY}
+    volumes:
+      - ./extraction:/app/extraction
+      - ./validation:/app/validation
+      - ./ingestion:/app/ingestion
+      - ./data:/app/data
+      - ./logs:/app/logs
+    networks:
+      - awri-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: python -m ingestion.worker
+
+  # Validation web interface
+  validation-web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    container_name: awri-validation-web
+    environment:
+      FLASK_ENV: ${FLASK_ENV:-development}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: awri_processing
+      DB_USER: ${DB_USER:-awri_user}
+      DB_PASSWORD: ${DB_PASSWORD:-changeme}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      SECRET_KEY: ${SECRET_KEY:-dev-secret-key-change-in-production}
+    volumes:
+      - ./validation/web:/app
+      - ./data:/app/data
+      - ./logs:/app/logs
+    ports:
+      - "5000:5000"
+    networks:
+      - awri-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: flask run --host=0.0.0.0
+
+networks:
+  awri-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  redis_data:
+  pgadmin_data:
